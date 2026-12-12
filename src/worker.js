@@ -26,6 +26,28 @@ function json(data, status = 200, extraHeaders = {}) {
     });
 }
 
+// Public pattern info is shared between visitors through Cloudflare's cache, so repeats
+// never reach Ravelry. Cache misses count against one limit for everyone, which caps
+// how hard the app key can be used however many addresses the traffic comes from.
+async function cachedPublic(env, ctx, name, key, ttlSeconds, load) {
+    const cacheKey = `https://cache.internal/${name}/${encodeURIComponent(key)}`;
+    const hit = await caches.default.match(cacheKey);
+    if (hit) return json(await hit.json());
+
+    const { success } = await env.APP_KEY_LIMIT.limit({ key: 'app' });
+    if (!success) return tooMany();
+
+    const data = await load();
+    ctx.waitUntil(caches.default.put(cacheKey, json(data, 200, { 'Cache-Control': `max-age=${ttlSeconds}` })));
+    return json(data);
+}
+
+function tooMany() {
+    return json({ error: 'Too many requests' }, 429, { 'Retry-After': '60', 'Cache-Control': 'no-store' });
+}
+
+const MAX_INPUT = 150;  // longest search or pattern link accepted
+
 // Fisher-Yates
 function shuffle(array) {
     for (let i = array.length - 1; i > 0; i--) {
@@ -43,11 +65,13 @@ function designerOf(p) {
 }
 
 // 1. Autocomplete
-async function patternSearch(env, url) {
-    const q = url.searchParams.get('q');
-    if (!q) return json([]);
-    const data = await ravelry(appAuth(env), '/patterns/search.json', { query: q, page_size: 10 });
-    return json(data.patterns.map(p => ({ permalink: p.permalink, name: p.name, ...designerOf(p) })));
+async function patternSearch(env, url, ctx) {
+    const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+    if (!q || q.length > MAX_INPUT) return json([]);
+    return cachedPublic(env, ctx, 'search-v1', q, 60 * 60, async () => {
+        const data = await ravelry(appAuth(env), '/patterns/search.json', { query: q, page_size: 10 });
+        return data.patterns.map(p => ({ permalink: p.permalink, name: p.name, ...designerOf(p) }));
+    });
 }
 
 // Photo-project totals barely change. Kept per isolate, so it's a best-effort cache.
@@ -124,14 +148,16 @@ async function projectPool(auth, patternLink) {
 }
 
 // What logged-out visitors see instead: the pattern's own cover and project count
-async function patternPreview(env, url) {
+async function patternPreview(env, url, ctx) {
     const patternLink = url.searchParams.get('pattern_link');
-    if (!patternLink) return json({ error: 'pattern_link required' }, 400);
-    const { pattern } = await ravelry(appAuth(env), `/patterns/${encodeURIComponent(patternLink)}.json`);
-    return json({
-        projectCount: pattern.projects_count || 0,
-        image: pattern.photos?.[0]?.medium2_url || pattern.photos?.[0]?.medium_url || null,
-    }, 200, { 'Cache-Control': 'public, max-age=3600' });
+    if (!patternLink || patternLink.length > MAX_INPUT) return json({ error: 'pattern_link required' }, 400);
+    return cachedPublic(env, ctx, 'preview-v1', patternLink, 24 * 60 * 60, async () => {
+        const { pattern } = await ravelry(appAuth(env), `/patterns/${encodeURIComponent(patternLink)}.json`);
+        return {
+            projectCount: pattern.projects_count || 0,
+            image: pattern.photos?.[0]?.medium2_url || pattern.photos?.[0]?.medium_url || null,
+        };
+    });
 }
 
 // 3. Popular patterns for the example buttons.
@@ -221,9 +247,16 @@ export default {
             return Response.redirect(url.toString(), 301);
         }
 
-        if (url.pathname.startsWith('/auth/')) return handleAuth(request, env, url);
-
         const handler = ROUTES[url.pathname];
+        const isAuth = url.pathname.startsWith('/auth/');
+        if (handler || isAuth) {
+            const visitor = request.headers.get('CF-Connecting-IP') || 'unknown';
+            const { success } = await env.VISITOR_LIMIT.limit({ key: visitor });
+            if (!success) return tooMany();
+        }
+
+        if (isAuth) return handleAuth(request, env, url);
+
         if (handler) {
             try {
                 return await handler(env, url, ctx, request);

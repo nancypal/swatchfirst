@@ -16,6 +16,12 @@
   "kv_namespaces": [
     { "binding": "SESSIONS", "id": "928665be3b134bbb9b7b587b0dade4af" }
   ],
+  // Protects the Ravelry key and free-plan quotas (see src/worker.js). Limits are per minute,
+  // counted separately in each Cloudflare location.
+  "ratelimits": [
+    { "name": "VISITOR_LIMIT", "namespace_id": "1001", "simple": { "limit": 100, "period": 60 } },
+    { "name": "APP_KEY_LIMIT", "namespace_id": "1002", "simple": { "limit": 200, "period": 60 } }
+  ],
   // Must match the local redirect URL registered with Ravelry (https only)
   "dev": { "port": 8787, "local_protocol": "https", "host": "localhost:8787" },
   "observability": { "enabled": true }

@@ -1175,6 +1175,7 @@
                         await showLoginPrompt(patternLink);
                         return;
                     }
+                    if (res.status === 429) showLoginMessage('Too many searches at once. Please wait a minute and try again.');
                     if (!res.ok) throw new Error(`pattern-projects ${res.status}`);
                     const data = await res.json();
                     deck = data.projects || [];
