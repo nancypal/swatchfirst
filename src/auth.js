@@ -194,9 +194,36 @@ async function me(request, env) {
     return respond(200, body, { 'Content-Type': 'application/json' }, cookies);
 }
 
+// Last stop when login ran in its own tab: tell the original page, then close.
+// The text only shows if the browser won't let the tab close itself.
+const DONE_PAGE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swatch First</title>
+<style>:root { color-scheme: light dark; } body { font-family: sans-serif; text-align: center; padding: 30vh 24px 0; }</style>
+</head>
+<body>
+<p id="message">You're logged in. You can close this tab.</p>
+<p><a href="/">Go to Swatch First</a></p>
+<script>
+const problem = new URLSearchParams(location.search).get('login');
+if (problem) document.getElementById('message').textContent = "You're not logged in. You can close this tab and try again.";
+new BroadcastChannel('login').postMessage({ problem });
+setTimeout(() => window.close(), 100);
+</script>
+</body>
+</html>`;
+
+function done() {
+    return respond(200, DONE_PAGE, { 'Content-Type': 'text/html; charset=utf-8' });
+}
+
 const AUTH_ROUTES = {
     'GET /auth/login': login,
     'GET /auth/callback': callback,
+    'GET /auth/done': done,
     'POST /auth/logout': logout,     // POST + SameSite=Lax: other sites can't log people out
     'GET /auth/me': me,
 };

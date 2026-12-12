@@ -1240,6 +1240,7 @@
             }
             const link = el('a', '', 'Log in with Ravelry');
             link.href = loginUrl();
+            link.addEventListener('click', startLogin);
             card.append(
                 el('h2', '', 'See 8 real finished projects'),
                 link,
@@ -1257,6 +1258,14 @@
         // Come back to the pattern you were looking at
         function loginUrl() {
             return `/auth/login?return=${encodeURIComponent(location.pathname + location.search)}`;
+        }
+
+        // Log in in a separate tab so this page stays put. Phones, and browsers that block
+        // the tab, follow the link in this tab instead and come back here afterwards.
+        function startLogin(e) {
+            e.currentTarget.href = loginUrl();
+            if (window.matchMedia('(hover: none)').matches || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            if (window.open('/auth/login?return=/auth/done', '_blank')) e.preventDefault();
         }
 
         function displayProjects(projects) {
@@ -1447,7 +1456,7 @@
                 const label = el('div', '', 'Log in');
                 label.append(el('span', '', ' with Ravelry'));
                 link.append(label);
-                link.addEventListener('click', () => { link.href = loginUrl(); });
+                link.addEventListener('click', startLogin);
                 accountEl.replaceChildren(link);
                 return;
             }
@@ -1500,12 +1509,26 @@
             if (open && !open.contains(e.target)) open.open = false;
         });
 
+        function showLoginProblem(problem) {
+            showLoginMessage(problem === 'denied'
+                ? 'Login cancelled. You can log in any time.'
+                : "Login didn't work. Please try again.");
+        }
+
+        // Login finished in its own tab (see /auth/done in src/auth.js)
+        new BroadcastChannel('login').addEventListener('message', (e) => {
+            if (e.data.problem) {
+                showLoginProblem(e.data.problem);
+                return;
+            }
+            loadAccount();
+            if (selectedPatternLink && gridContainer.classList.contains('locked')) fetchProjects(selectedPatternLink);
+        });
+
         // The login callback reports problems as ?login=...; show it once, then drop it
         const startParams = new URLSearchParams(location.search);
         if (startParams.has('login')) {
-            showLoginMessage(startParams.get('login') === 'denied'
-                ? 'Login cancelled. You can log in any time.'
-                : "Login didn't work. Please try again.");
+            showLoginProblem(startParams.get('login'));
             startParams.delete('login');
             history.replaceState(null, '', location.pathname + (startParams.size ? `?${startParams}` : ''));
         }
