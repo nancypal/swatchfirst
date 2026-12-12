@@ -12,8 +12,15 @@
     { "pattern": "swatchfirst.com", "custom_domain": true },
     { "pattern": "www.swatchfirst.com", "custom_domain": true }
   ],
+  // Login sessions (src/auth.js). wrangler dev uses a local copy, not the live one.
+  "kv_namespaces": [
+    { "binding": "SESSIONS", "id": "928665be3b134bbb9b7b587b0dade4af" }
+  ],
+  // Must match the local redirect URL registered with Ravelry (https only)
+  "dev": { "port": 8787, "local_protocol": "https", "host": "localhost:8787" },
   "observability": { "enabled": true }
-  // Secrets (not in this file): RAVELRY_USER, RAVELRY_PASSWORD
+  // Secrets (not in this file): RAVELRY_USER, RAVELRY_PASSWORD,
+  //   RAVELRY_CLIENT_ID, RAVELRY_CLIENT_SECRET
   //   production: npx wrangler secret put RAVELRY_USER
   //   local dev:  .dev.vars
 }

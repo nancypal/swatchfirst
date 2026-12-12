@@ -13,13 +13,15 @@ A [Cloudflare Worker](https://developers.cloudflare.com/workers/) (`src/worker.j
 ## Running locally
 
 1. `npm install`
-2. Create `.dev.vars` with your Ravelry read-only API credentials:
+2. Create `.dev.vars` with your Ravelry read-only API credentials, plus an OAuth 2.0 app for login (redirect URL `https://localhost:8787/auth/callback`):
    ```
    RAVELRY_USER=...
    RAVELRY_PASSWORD=...
+   RAVELRY_CLIENT_ID=...
+   RAVELRY_CLIENT_SECRET=...
    ```
-3. `npm run dev` and open http://localhost:8787
+3. `npm run dev` and open https://localhost:8787 (the browser warns about the self-signed certificate; that's expected)
 
 ## Deploying
 
-`npm run deploy`. Production credentials are Worker secrets (`npx wrangler secret put RAVELRY_USER`, same for `RAVELRY_PASSWORD`).
+`npm run deploy`. Production credentials are Worker secrets (`npx wrangler secret put RAVELRY_USER`, same for the other three). Login sessions are stored in the `SESSIONS` KV namespace.

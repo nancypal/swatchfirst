@@ -690,6 +690,172 @@
                 height: 48px;
             }
         }
+
+        /* Login button / account menu, top right */
+        .account {
+            position: absolute;
+            top: 12px;
+            right: 24px;
+            z-index: 50;
+            font-size: 0.85rem;
+        }
+
+        .login-btn,
+        .account summary {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 38px;
+            padding: 0 14px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface);
+            color: var(--text);
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .login-btn:hover,
+        .account summary:hover {
+            border-color: var(--accent);
+        }
+
+        .account summary {
+            padding: 0 12px 0 5px;
+            list-style: none;
+        }
+
+        .account summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .account-photo {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            object-fit: cover;
+            background: var(--accent);
+            color: #111827;
+            font-weight: 600;
+            display: grid;
+            place-items: center;
+            text-transform: uppercase;
+        }
+
+        .account-name {
+            max-width: 140px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .account-menu {
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            min-width: 150px;
+            padding: 6px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface);
+            box-shadow: var(--shadow);
+            text-align: left;
+        }
+
+        .account-menu p {
+            display: none;
+            margin: 0;
+            padding: 6px 10px;
+            color: var(--muted);
+            overflow-wrap: anywhere;
+        }
+
+        .account-menu button {
+            width: 100%;
+            padding: 8px 10px;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .account-menu button:hover {
+            background: rgba(127, 127, 127, 0.15);
+        }
+
+        html[data-theme="dark"] .login-btn,
+        html[data-theme="dark"] .account summary,
+        html[data-theme="dark"] .account-menu {
+            background: #1f2937;
+            border-color: #374151;
+            color: #f8fafc;
+        }
+
+        html[data-theme="dark"] .login-btn:hover,
+        html[data-theme="dark"] .account summary:hover {
+            border-color: var(--accent);
+        }
+
+        html[data-theme="dark"] .account-menu p {
+            color: #9ca3af;
+        }
+
+        .login-message {
+            position: fixed;
+            top: 62px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 60;
+            width: max-content;
+            max-width: calc(100vw - 32px);
+            margin: 0;
+            padding: 10px 16px;
+            border-radius: 12px;
+            background: #111827;
+            color: #f8fafc;
+            border: 1px solid #374151;
+            font-size: 0.9rem;
+        }
+
+        .login-message:empty {
+            display: none;
+        }
+
+        /* Phones: top left, opposite the theme button; photo only, name in the menu */
+        @media (max-width: 720px) {
+            .account {
+                position: fixed;
+                top: 8px;
+                left: 12px;
+                right: auto;
+            }
+
+            .login-btn {
+                padding: 0 10px;
+            }
+
+            .login-btn span,
+            .account-name {
+                display: none;
+            }
+
+            .account summary {
+                padding: 0 4px;
+            }
+
+            .account-menu {
+                left: 0;
+                right: auto;
+            }
+
+            .account-menu p {
+                display: block;
+            }
+        }
+
         .site-footer {
             margin-top: auto;
             padding: 16px 16px 12px;
@@ -765,6 +931,9 @@
         <div class="examples" id="examples"></div>
     </header>
 
+    <div class="account" id="account"></div>
+    <p class="login-message" id="loginMessage" role="status"></p>
+
     <main>
         <div class="grid-container" id="gridContainer"></div>
     </main>
@@ -774,9 +943,14 @@
             Pattern info and project photos come from <a href="https://www.ravelry.com" target="_blank" rel="noopener">Ravelry</a> through its API and belong to their makers. ·</p>
         <details>
             <summary>Privacy</summary>
-            <p>This site doesn't use accounts or cookies and doesn't collect personal information about you.
+            <p>You can use this site without logging in, and then it sets no cookies.
+                If you log in with Ravelry, the server stores your Ravelry username, a link to your profile photo, and the access keys Ravelry gives us; we never see your password.
+                Your browser gets one cookie with a random ID that keeps you logged in.
+                Logging out deletes all of this right away; otherwise it's deleted after 30 days without a visit.
+                You can also remove Swatch First's access in your Ravelry account settings.</p>
+            <p>
                 When you search, the server asks Ravelry for matching patterns and projects and passes the results to your browser.
-                It keeps only short-lived, in-memory counts (like how many photo projects a pattern has) so it doesn't ask Ravelry the same thing repeatedly; nothing is saved permanently.
+                It keeps only short-lived, in-memory counts (like how many photo projects a pattern has) so it doesn't ask Ravelry the same thing repeatedly; your searches aren't saved.
                 Clicking a photo, pattern or designer takes you to that page on Ravelry.
                 Like most websites, the hosting provider may keep standard server logs (such as IP addresses), and fonts load from Google Fonts.</p>
         </details>
@@ -860,6 +1034,14 @@
             }
         });
 
+        // Build elements with this, not innerHTML: names come from Ravelry users
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text) node.textContent = text;
+            return node;
+        }
+
         async function fetchSuggestions(query) {
             try {
                 const res = await fetch(`${API_BASE}/pattern-search?q=${encodeURIComponent(query)}`);
@@ -870,12 +1052,12 @@
                     return;
                 }
 
-                dropdown.innerHTML = data.map(p => `
-                    <li onclick="selectPattern('${p.permalink}', '${p.name.replace(/'/g, "\\'")}', '${p.designer.replace(/'/g, "\\'")}', '${p.designerLink || ''}')">
-                        <span class="dropdown-name">${p.name}</span>
-                        <span class="dropdown-designer">by ${p.designer}</span>
-                    </li>
-                `).join('');
+                dropdown.replaceChildren(...data.map(p => {
+                    const item = el('li');
+                    item.append(el('span', 'dropdown-name', p.name), el('span', 'dropdown-designer', `by ${p.designer}`));
+                    item.addEventListener('click', () => selectPattern(p.permalink, p.name, p.designer, p.designerLink));
+                    return item;
+                }));
                 dropdown.style.display = 'block';
             } catch (err) {
                 dropdown.style.display = 'none';
@@ -946,17 +1128,19 @@
                 }
             }
 
-            const tiles = projects.map(p => `
-                <a href="${p.link}" target="_blank" class="tile">
-                    <img src="${p.image}" alt="${p.projectName}">
-                    <div class="tile-info">
-                        <div>${p.projectName}</div>
-                        <div style="font-size: 0.75rem; opacity: 0.9;">by ${p.user}</div>
-                    </div>
-                </a>
-            `).join('');
-
-            gridContainer.innerHTML = tiles;
+            gridContainer.replaceChildren(...projects.map(p => {
+                const tile = ravelryLink('', p.link);
+                tile.className = 'tile';
+                const img = el('img');
+                img.src = p.image;
+                img.alt = p.projectName;
+                const maker = el('div', '', `by ${p.user}`);
+                maker.style.cssText = 'font-size: 0.75rem; opacity: 0.9;';
+                const info = el('div', 'tile-info');
+                info.append(el('div', '', p.projectName), maker);
+                tile.append(img, info);
+                return tile;
+            }));
         }
 
         function searchPatterns() {
@@ -1095,6 +1279,98 @@
             showHome();
         });
 
+        // Login: the server keeps the Ravelry tokens, the page only learns who you are
+        const accountEl = document.getElementById('account');
+        const loginMessage = document.getElementById('loginMessage');
+        let messageTimer = null;
+
+        function showLoginMessage(text) {
+            clearTimeout(messageTimer);
+            loginMessage.textContent = text;
+            messageTimer = setTimeout(() => { loginMessage.textContent = ''; }, 6000);
+        }
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text) node.textContent = text;
+            return node;
+        }
+
+        function renderAccount(user) {
+            if (!user) {
+                const link = el('a', 'login-btn');
+                link.href = '/auth/login';
+                link.setAttribute('aria-label', 'Log in with Ravelry');
+                const label = el('div', '', 'Log in');
+                label.append(el('span', '', ' with Ravelry'));
+                link.append(label);
+                // Come back to the pattern you were looking at
+                link.addEventListener('click', () => {
+                    link.href = `/auth/login?return=${encodeURIComponent(location.pathname + location.search)}`;
+                });
+                accountEl.replaceChildren(link);
+                return;
+            }
+
+            const initial = el('div', 'account-photo', user.username.charAt(0));
+            let photo = initial;
+            if (user.photo) {
+                photo = el('img', 'account-photo');
+                photo.alt = '';
+                photo.onerror = () => photo.replaceWith(initial);
+                photo.src = user.photo;
+            }
+            const summary = el('summary');
+            summary.setAttribute('aria-label', `Account: ${user.username}`);
+            summary.append(photo, el('div', 'account-name', user.username));
+
+            const logoutBtn = el('button', '', 'Log out');
+            logoutBtn.type = 'button';
+            logoutBtn.addEventListener('click', logOut);
+            const menu = el('div', 'account-menu');
+            menu.append(el('p', '', user.username), logoutBtn);
+
+            const details = el('details');
+            details.append(summary, menu);
+            accountEl.replaceChildren(details);
+        }
+
+        async function logOut() {
+            try {
+                const res = await fetch('/auth/logout', { method: 'POST' });
+                if (!res.ok) throw new Error(res.status);
+                renderAccount(null);
+            } catch (err) {
+                showLoginMessage("Couldn't log you out. Please try again.");
+            }
+        }
+
+        async function loadAccount() {
+            let user = null;
+            try {
+                const res = await fetch('/auth/me');
+                if (res.ok) user = (await res.json()).user;
+            } catch (err) {}
+            renderAccount(user);
+        }
+
+        document.addEventListener('click', (e) => {
+            const open = accountEl.querySelector('details[open]');
+            if (open && !open.contains(e.target)) open.open = false;
+        });
+
+        // The login callback reports problems as ?login=...; show it once, then drop it
+        const startParams = new URLSearchParams(location.search);
+        if (startParams.has('login')) {
+            showLoginMessage(startParams.get('login') === 'denied'
+                ? 'Login cancelled. You can log in any time.'
+                : "Login didn't work. Please try again.");
+            startParams.delete('login');
+            history.replaceState(null, '', location.pathname + (startParams.size ? `?${startParams}` : ''));
+        }
+
+        loadAccount();
         updateThemeLabel();
         updateSearchButtonLabel();
         focusSearch();

@@ -1,6 +1,8 @@
 // Cloudflare Worker: serves public/ as static assets and proxies the Ravelry API.
 // run_worker_first is on (see wrangler.jsonc) so the www redirect also covers pages.
 
+import { handleAuth } from './auth.js';
+
 const RAVELRY = 'https://api.ravelry.com';
 
 function authHeaders(env) {
@@ -185,6 +187,8 @@ export default {
             url.hostname = url.hostname.slice(4);
             return Response.redirect(url.toString(), 301);
         }
+
+        if (url.pathname.startsWith('/auth/')) return handleAuth(request, env, url);
 
         const handler = ROUTES[url.pathname];
         if (handler) {
