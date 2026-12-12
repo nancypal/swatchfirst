@@ -2,7 +2,7 @@
 
 Randomized Ravelry project preview for any pattern.
 
-Search for a knitting or crochet pattern (or click one of the popular examples) and see 8 random finished-project photos from Ravelry, so you can get a feel for how a pattern looks on real people before you cast on. Hit refresh for 8 more.
+Search for a knitting or crochet pattern (or click one of the popular examples) and log in with your Ravelry account to see 8 random finished-project photos, so you can get a feel for how a pattern looks on real people before you cast on. Hit refresh for 8 more.
 
 **Live site:** https://swatchfirst.com/
 

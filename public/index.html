@@ -321,9 +321,6 @@
                only wraps once it would reach the logo / theme button */
             width: max-content;
             max-width: max(100%, calc(100vw - 520px));
-            position: relative;
-            left: 50%;
-            transform: translateX(-50%);
             text-align: center;
         }
 
@@ -640,8 +637,6 @@
                 font-size: 0.8rem;
                 width: auto;
                 max-width: none;
-                left: auto;
-                transform: none;
             }
 
             /* --bar-h is the bottom bar's measured height, set from JS */
@@ -688,6 +683,95 @@
                 bottom: 76px;
                 width: 48px;
                 height: 48px;
+            }
+        }
+
+        /* Logged-out results: swatch-coloured blocks with one login card on top */
+        .grid-container.locked {
+            position: relative;
+        }
+
+        .swatch {
+            border-radius: 12px;
+            min-height: 0;
+        }
+
+        .login-card {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: min(360px, 100%);
+            max-height: 100%;
+            overflow: auto;
+            padding: 20px;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            background: var(--surface);
+            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+        }
+
+        html[data-theme="dark"] .login-card {
+            background: #111827;
+            border-color: #374151;
+        }
+
+        .login-card img {
+            width: 100%;
+            height: min(220px, 28vh);
+            object-fit: cover;
+            border-radius: 10px;
+            display: block;
+            margin-bottom: 14px;
+        }
+
+        .login-card h2 {
+            margin: 0 0 14px;
+            font-size: 1.05rem;
+            font-weight: 600;
+        }
+
+        .login-card a {
+            display: block;
+            padding: 11px 16px;
+            border-radius: 12px;
+            background: var(--accent);
+            color: #111827;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .login-card a:hover {
+            filter: brightness(1.08);
+        }
+
+        .login-card p {
+            margin: 12px 0 0;
+            font-size: 0.8rem;
+            line-height: 1.5;
+            color: var(--muted);
+        }
+
+        html[data-theme="dark"] .login-card p {
+            color: #9ca3af;
+        }
+
+        @media (max-width: 720px) {
+            .grid-container.locked {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+
+            .login-card {
+                position: static;
+                transform: none;
+                order: -1;
+                grid-column: 1 / -1;
+                width: 100%;
+            }
+
+            .swatch {
+                aspect-ratio: 1 / 1;
             }
         }
 
@@ -945,6 +1029,7 @@
             <summary>Privacy</summary>
             <p>You can use this site without logging in, and then it sets no cookies.
                 If you log in with Ravelry, the server stores your Ravelry username, a link to your profile photo, and the access keys Ravelry gives us; we never see your password.
+                The keys are only used to read projects for you, never to change anything in your account.
                 Your browser gets one cookie with a random ID that keeps you logged in.
                 Logging out deletes all of this right away; otherwise it's deleted after 30 days without a visit.
                 You can also remove Swatch First's access in your Ravelry account settings.</p>
@@ -1085,6 +1170,12 @@
                 if (!canReuse) {
                     const url = `${API_BASE}/pattern-projects?pattern_link=${encodeURIComponent(patternLink)}&_=${Date.now()}`;
                     const res = await fetch(url, { cache: 'no-store' });  // force bypass cache
+                    if (res.status === 401) {
+                        renderAccount(null);
+                        await showLoginPrompt(patternLink);
+                        return;
+                    }
+                    if (!res.ok) throw new Error(`pattern-projects ${res.status}`);
                     const data = await res.json();
                     deck = data.projects || [];
                     deckTotal = data.total || deck.length;
@@ -1096,6 +1187,7 @@
                 deckIndex += TILES_PER_VIEW;
             } catch (err) {
                 console.error('Error fetching projects:', err);
+                gridContainer.classList.remove('locked');
                 gridContainer.innerHTML = '<p>Error loading projects</p>';
             }
         }
@@ -1109,24 +1201,73 @@
             return a;
         }
 
+        // " made from Flax by tincanknits", with links. DOM nodes, not innerHTML: names come from the API / URL
+        function appendPatternCredit(before) {
+            if (!selectedPatternName) return;
+            resultCount.append(before, ravelryLink(selectedPatternName,
+                `https://www.ravelry.com/patterns/library/${encodeURIComponent(selectedPatternLink)}`));
+            if (selectedPatternDesigner) {
+                resultCount.append(' by ', selectedDesignerLink
+                    ? ravelryLink(selectedPatternDesigner, `https://www.ravelry.com/designers/${encodeURIComponent(selectedDesignerLink)}`)
+                    : selectedPatternDesigner);
+            }
+        }
+
+        const SWATCH_COLORS = ['#c9705f', '#d9a441', '#7d9471', '#4f7480', '#8d6a86', '#c7b198', '#44506b', '#b98a7a'];
+
+        // Members' project photos need a Ravelry login; show the pattern and one login button instead
+        async function showLoginPrompt(patternLink) {
+            deck = [];
+            deckLink = null;
+            let preview = {};
+            try {
+                const res = await fetch(`${API_BASE}/pattern-preview?pattern_link=${encodeURIComponent(patternLink)}`);
+                if (res.ok) preview = await res.json();
+            } catch (err) {}
+            if (selectedPatternLink !== patternLink) return;   // moved on while loading
+
+            resultCount.textContent = '';
+            appendPatternCredit('');
+            if (preview.projectCount) resultCount.append(` · ${preview.projectCount.toLocaleString()} projects on Ravelry`);
+
+            const card = el('div', 'login-card');
+            if (preview.image) {
+                const cover = el('img');
+                cover.alt = `${selectedPatternName} pattern photo`;
+                cover.src = preview.image;
+                card.append(cover);
+            }
+            const link = el('a', '', 'Log in with Ravelry');
+            link.href = loginUrl();
+            card.append(
+                el('h2', '', 'See 8 real finished projects'),
+                link,
+                el('p', '', "Ravelry only shares members' project photos with members. It will ask to “view and update” your notebook, but Swatch First only reads and never changes anything."),
+            );
+
+            gridContainer.classList.add('locked');
+            gridContainer.replaceChildren(card, ...SWATCH_COLORS.map(color => {
+                const swatch = el('div', 'swatch');
+                swatch.style.background = color;
+                return swatch;
+            }));
+        }
+
+        // Come back to the pattern you were looking at
+        function loginUrl() {
+            return `/auth/login?return=${encodeURIComponent(location.pathname + location.search)}`;
+        }
+
         function displayProjects(projects) {
+            gridContainer.classList.remove('locked');
             if (!projects || projects.length === 0) {
                 resultCount.textContent = '';
                 gridContainer.innerHTML = '<p>No projects found</p>';
                 return;
             }
 
-            // Built with DOM nodes, not innerHTML: names come from the API / URL
             resultCount.textContent = `Showing ${projects.length} of ${deckTotal.toLocaleString()} photo projects`;
-            if (selectedPatternName) {
-                resultCount.append(' made from ', ravelryLink(selectedPatternName,
-                    `https://www.ravelry.com/patterns/library/${encodeURIComponent(selectedPatternLink)}`));
-                if (selectedPatternDesigner) {
-                    resultCount.append(' by ', selectedDesignerLink
-                        ? ravelryLink(selectedPatternDesigner, `https://www.ravelry.com/designers/${encodeURIComponent(selectedDesignerLink)}`)
-                        : selectedPatternDesigner);
-                }
-            }
+            appendPatternCredit(' made from ');
 
             gridContainer.replaceChildren(...projects.map(p => {
                 const tile = ravelryLink('', p.link);
@@ -1305,10 +1446,7 @@
                 const label = el('div', '', 'Log in');
                 label.append(el('span', '', ' with Ravelry'));
                 link.append(label);
-                // Come back to the pattern you were looking at
-                link.addEventListener('click', () => {
-                    link.href = `/auth/login?return=${encodeURIComponent(location.pathname + location.search)}`;
-                });
+                link.addEventListener('click', () => { link.href = loginUrl(); });
                 accountEl.replaceChildren(link);
                 return;
             }
@@ -1341,6 +1479,7 @@
                 const res = await fetch('/auth/logout', { method: 'POST' });
                 if (!res.ok) throw new Error(res.status);
                 renderAccount(null);
+                if (selectedPatternLink) showLoginPrompt(selectedPatternLink);
             } catch (err) {
                 showLoginMessage("Couldn't log you out. Please try again.");
             }

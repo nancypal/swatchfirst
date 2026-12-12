@@ -87,7 +87,8 @@ function tokenFields(data, previousRefreshToken = null) {
 
 // The visitor's session with a usable access token, or null if logged out.
 // `cookies` must be added to the response. Throws if Ravelry can't be reached.
-export async function getSession(request, env) {
+// `rejectedToken`: an access token Ravelry just refused, so refresh it even if it looks current.
+export async function getSession(request, env, rejectedToken = null) {
     const id = getCookie(request, SESSION_COOKIE);
     if (!id) return { session: null, cookies: [] };
 
@@ -95,7 +96,8 @@ export async function getSession(request, env) {
     const key = await sessionKey(id);
     const session = await env.SESSIONS.get(key, 'json');
     if (!session) return loggedOut;
-    if (session.expiresAt - REFRESH_MARGIN > Date.now()) return { session, cookies: [] };
+    const current = session.expiresAt - REFRESH_MARGIN > Date.now();
+    if (current && session.accessToken !== rejectedToken) return { session, cookies: [] };
 
     const keepCookie = [setCookie(SESSION_COOKIE, id, SESSION_TTL)];
     try {

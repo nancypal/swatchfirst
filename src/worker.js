@@ -1,19 +1,21 @@
 // Cloudflare Worker: serves public/ as static assets and proxies the Ravelry API.
 // run_worker_first is on (see wrangler.jsonc) so the www redirect also covers pages.
 
-import { handleAuth } from './auth.js';
+import { handleAuth, getSession } from './auth.js';
 
 const RAVELRY = 'https://api.ravelry.com';
 
-function authHeaders(env) {
-    return { Authorization: 'Basic ' + btoa(`${env.RAVELRY_USER}:${env.RAVELRY_PASSWORD}`) };
-}
+// Two ways to call Ravelry:
+//  - appAuth: the app's read-only key. Public pattern info only (names, covers, counts).
+//  - userAuth: the visitor's own login. Required for anything showing members' projects.
+const appAuth = env => 'Basic ' + btoa(`${env.RAVELRY_USER}:${env.RAVELRY_PASSWORD}`);
+const userAuth = session => `Bearer ${session.accessToken}`;
 
-async function ravelry(env, path, params = {}) {
+async function ravelry(auth, path, params = {}) {
     const url = new URL(RAVELRY + path);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-    const res = await fetch(url, { headers: authHeaders(env) });
-    if (!res.ok) throw new Error(`Ravelry ${path} -> ${res.status}`);
+    const res = await fetch(url, { headers: { Authorization: auth } });
+    if (!res.ok) throw Object.assign(new Error(`Ravelry ${path} -> ${res.status}`), { status: res.status });
     return res.json();
 }
 
@@ -44,7 +46,7 @@ function designerOf(p) {
 async function patternSearch(env, url) {
     const q = url.searchParams.get('q');
     if (!q) return json([]);
-    const data = await ravelry(env, '/patterns/search.json', { query: q, page_size: 10 });
+    const data = await ravelry(appAuth(env), '/patterns/search.json', { query: q, page_size: 10 });
     return json(data.patterns.map(p => ({ permalink: p.permalink, name: p.name, ...designerOf(p) })));
 }
 
@@ -52,10 +54,10 @@ async function patternSearch(env, url) {
 const TOTAL_TTL = 6 * 60 * 60 * 1000;
 const totalCache = new Map();  // permalink -> { total, at }
 
-async function getPhotoProjectTotal(env, permalink) {
+async function getPhotoProjectTotal(auth, permalink) {
     const hit = totalCache.get(permalink);
     if (hit && Date.now() - hit.at < TOTAL_TTL) return hit.total;
-    const data = await ravelry(env, '/projects/search.json', { photo: 'yes', 'pattern-link': permalink, page_size: 1 });
+    const data = await ravelry(auth, '/projects/search.json', { photo: 'yes', 'pattern-link': permalink, page_size: 1 });
     const total = data.paginator.results;
     totalCache.set(permalink, { total, at: Date.now() });
     return total;
@@ -65,22 +67,41 @@ async function getPhotoProjectTotal(env, permalink) {
 const POOL_PAGES = 6;       // random pages sampled for big patterns
 const POOL_PAGE_SIZE = 10;  // small pages = less clustering than 32 neighbours
 
-async function patternProjects(env, url) {
+async function patternProjects(env, url, ctx, request) {
     const patternLink = url.searchParams.get('pattern_link');
     if (!patternLink) return json({ error: 'pattern_link required' }, 400);
 
+    let { session, cookies } = await getSession(request, env);
+    let data = null;
+    try {
+        if (session) data = await projectPool(userAuth(session), patternLink);
+    } catch (err) {
+        if (err.status !== 401) throw err;
+        // Token refused early (access revoked?): refresh once, which logs out if that fails too
+        ({ session, cookies } = await getSession(request, env, session.accessToken));
+        if (session) data = await projectPool(userAuth(session), patternLink);
+    }
+
+    const res = data
+        ? json(data, 200, { 'Cache-Control': 'no-store' })
+        : json({ error: 'login required' }, 401, { 'Cache-Control': 'no-store' });
+    for (const c of cookies) res.headers.append('Set-Cookie', c);
+    return res;
+}
+
+async function projectPool(auth, patternLink) {
     const base = { photo: 'yes', 'pattern-link': patternLink };
-    const total = await getPhotoProjectTotal(env, patternLink);
+    const total = await getPhotoProjectTotal(auth, patternLink);
     let projects;
 
     if (total <= 100) {
-        projects = (await ravelry(env, '/projects/search.json', { ...base, page_size: 100, page: 1 })).projects;
+        projects = (await ravelry(auth, '/projects/search.json', { ...base, page_size: 100, page: 1 })).projects;
     } else {
         const maxPage = Math.ceil(total / POOL_PAGE_SIZE);
         const pages = new Set();
         while (pages.size < Math.min(POOL_PAGES, maxPage)) pages.add(Math.floor(Math.random() * maxPage) + 1);
         const results = await Promise.all([...pages].map(page =>
-            ravelry(env, '/projects/search.json', { ...base, page_size: POOL_PAGE_SIZE, page })));
+            ravelry(auth, '/projects/search.json', { ...base, page_size: POOL_PAGE_SIZE, page })));
         projects = results.flatMap(r => r.projects);
     }
 
@@ -99,7 +120,18 @@ async function patternProjects(env, url) {
             link: p.user ? `https://www.ravelry.com/projects/${p.user.username}/${p.permalink}` : '#',
         }));
 
-    return json({ total, projects: shuffle(unique) }, 200, { 'Cache-Control': 'no-store' });
+    return { total, projects: shuffle(unique) };
+}
+
+// What logged-out visitors see instead: the pattern's own cover and project count
+async function patternPreview(env, url) {
+    const patternLink = url.searchParams.get('pattern_link');
+    if (!patternLink) return json({ error: 'pattern_link required' }, 400);
+    const { pattern } = await ravelry(appAuth(env), `/patterns/${encodeURIComponent(patternLink)}.json`);
+    return json({
+        projectCount: pattern.projects_count || 0,
+        image: pattern.photos?.[0]?.medium2_url || pattern.photos?.[0]?.medium_url || null,
+    }, 200, { 'Cache-Control': 'public, max-age=3600' });
 }
 
 // 3. Popular patterns for the example buttons.
@@ -124,7 +156,7 @@ async function buildPopularList(env) {
     const searches = [];
     for (const sort of ['popularity', 'recently-popular']) {
         for (const page of [1, 2]) {
-            searches.push(ravelry(env, '/patterns/search.json', { craft: 'knitting', pc: 'clothing', sort, page_size: 30, page }));
+            searches.push(ravelry(appAuth(env), '/patterns/search.json', { craft: 'knitting', pc: 'clothing', sort, page_size: 30, page }));
         }
     }
     for (const r of await Promise.all(searches)) {
@@ -136,7 +168,7 @@ async function buildPopularList(env) {
     const ids = [...candidates.keys()];
     const counts = new Map();
     for (let i = 0; i < ids.length; i += 50) {
-        const data = await ravelry(env, '/patterns.json', { ids: ids.slice(i, i + 50).join(' ') });
+        const data = await ravelry(appAuth(env), '/patterns.json', { ids: ids.slice(i, i + 50).join(' ') });
         for (const p of Object.values(data.patterns)) counts.set(p.id, p.projects_count || 0);
     }
 
@@ -175,6 +207,7 @@ async function popularPatterns(env, url, ctx) {
 const ROUTES = {
     '/pattern-search': patternSearch,
     '/pattern-projects': patternProjects,
+    '/pattern-preview': patternPreview,
     '/popular-patterns': popularPatterns,
 };
 
@@ -193,7 +226,7 @@ export default {
         const handler = ROUTES[url.pathname];
         if (handler) {
             try {
-                return await handler(env, url, ctx);
+                return await handler(env, url, ctx, request);
             } catch (err) {
                 console.error(url.pathname, err.message);
                 return json(url.pathname === '/pattern-search' || url.pathname === '/popular-patterns' ? [] : { error: 'Server Error' }, 500);

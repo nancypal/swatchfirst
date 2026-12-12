@@ -19,8 +19,9 @@
   // Must match the local redirect URL registered with Ravelry (https only)
   "dev": { "port": 8787, "local_protocol": "https", "host": "localhost:8787" },
   "observability": { "enabled": true }
-  // Secrets (not in this file): RAVELRY_USER, RAVELRY_PASSWORD,
-  //   RAVELRY_CLIENT_ID, RAVELRY_CLIENT_SECRET
+  // Secrets (not in this file):
+  //   RAVELRY_USER, RAVELRY_PASSWORD: read-only app key, for public pattern info
+  //   RAVELRY_CLIENT_ID, RAVELRY_CLIENT_SECRET: OAuth 2.0 app, for login
   //   production: npx wrangler secret put RAVELRY_USER
   //   local dev:  .dev.vars
 }
