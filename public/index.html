@@ -488,6 +488,7 @@
 
         html[data-theme="dark"] {
             color-scheme: dark;
+            --muted: #9ca3af;
         }
 
         html[data-theme="dark"] body {
@@ -686,29 +687,21 @@
             }
         }
 
-        /* Logged-out results: swatch-coloured blocks with one login card on top */
+        /* Logged-out results: one card with the pattern's own photos and the login button */
         .grid-container.locked {
-            position: relative;
-        }
-
-        .swatch {
-            border-radius: 12px;
-            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         .login-card {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: min(360px, 100%);
+            width: min(100%, clamp(800px, 125vh, 1300px));  /* grows with the window, about 1.6 times its height */
             max-height: 100%;
             overflow: auto;
             padding: 20px;
             border: 1px solid var(--border);
             border-radius: 16px;
             background: var(--surface);
-            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
         }
 
         html[data-theme="dark"] .login-card {
@@ -716,23 +709,38 @@
             border-color: #374151;
         }
 
-        .login-card img {
+        /* Cover on the left; --cols and --cover depend on how many other photos there are */
+        .pattern-photos {
+            display: grid;
+            grid-template-columns: var(--cover) repeat(var(--cols), 1fr);
+            grid-auto-rows: 1fr;
+            gap: 6px;
+            height: clamp(200px, 80vh - 225px, 620px);
+        }
+
+        .pattern-photos img {
             width: 100%;
-            height: min(220px, 28vh);
+            height: 100%;
+            min-height: 0;
             object-fit: cover;
             border-radius: 10px;
             display: block;
-            margin-bottom: 14px;
+        }
+
+        .pattern-photos img:first-child {
+            grid-row: 1 / span var(--rows);
         }
 
         .login-card h2 {
-            margin: 0 0 14px;
+            margin: 14px 0 12px;
             font-size: 1.05rem;
             font-weight: 600;
         }
 
         .login-card a {
             display: block;
+            max-width: 360px;
+            margin: 0 auto;
             padding: 11px 16px;
             border-radius: 12px;
             background: var(--accent);
@@ -746,7 +754,8 @@
         }
 
         .login-card p {
-            margin: 12px 0 0;
+            max-width: 520px;
+            margin: 12px auto 0;
             font-size: 0.8rem;
             line-height: 1.5;
             color: var(--muted);
@@ -756,22 +765,33 @@
             color: #9ca3af;
         }
 
+        /* Bigger card, bigger text */
+        @media (min-width: 721px) and (min-height: 850px) {
+            .login-card { padding: 24px; }
+            .login-card h2 { margin: 18px 0 14px; font-size: 1.3rem; }
+            .login-card a { max-width: 420px; padding: 13px 16px; }
+            .login-card p { max-width: 600px; font-size: 0.9rem; }
+        }
+
         @media (max-width: 720px) {
-            .grid-container.locked {
-                grid-template-columns: 1fr 1fr;
-                gap: 10px;
+            /* Cover on top, then one row of up to 3, so the button stays in view */
+            .pattern-photos {
+                grid-template-columns: repeat(var(--phone-cols), 1fr);
+                grid-auto-rows: auto;
+                height: auto;
             }
 
-            .login-card {
-                position: static;
-                transform: none;
-                order: -1;
-                grid-column: 1 / -1;
-                width: 100%;
-            }
-
-            .swatch {
+            .pattern-photos img {
                 aspect-ratio: 1 / 1;
+            }
+
+            .pattern-photos img:first-child {
+                grid-area: 1 / 1 / auto / -1;
+                aspect-ratio: 4 / 3;
+            }
+
+            .pattern-photos img:nth-child(n + 5) {
+                display: none;
             }
         }
 
@@ -1215,7 +1235,25 @@
             }
         }
 
-        const SWATCH_COLORS = ['#c9705f', '#d9a441', '#7d9471', '#4f7480', '#8d6a86', '#c7b198', '#44506b', '#b98a7a'];
+        function patternPhotos(cover, others) {
+            // 4 or 6 sit in two rows beside a larger cover; fewer share one row with it
+            const count = others.length >= 6 ? 6 : others.length >= 4 ? 4 : others.length;
+            const rows = count >= 4 ? 2 : 1;
+            const box = el('div', 'pattern-photos');
+            box.style.setProperty('--phone-cols', Math.min(Math.max(count, 1), 3));
+            box.style.setProperty('--rows', rows);
+            box.style.setProperty('--cols', Math.max(count / rows, 1));
+            box.style.setProperty('--cover', rows === 2 ? '2fr' : '1fr');
+            if (!count) box.style.gridTemplateColumns = '1fr';
+
+            [cover, ...others.slice(0, count)].forEach((src, i) => {
+                const img = el('img');
+                img.alt = i ? '' : `${selectedPatternName} pattern photo`;
+                img.src = src;
+                box.append(img);
+            });
+            return box;
+        }
 
         // Members' project photos need a Ravelry login; show the pattern and one login button instead
         async function showLoginPrompt(patternLink) {
@@ -1233,27 +1271,18 @@
             if (preview.projectCount) resultCount.append(` · ${preview.projectCount.toLocaleString()} projects on Ravelry`);
 
             const card = el('div', 'login-card');
-            if (preview.image) {
-                const cover = el('img');
-                cover.alt = `${selectedPatternName} pattern photo`;
-                cover.src = preview.image;
-                card.append(cover);
-            }
+            if (preview.image) card.append(patternPhotos(preview.image, preview.photos || []));
             const link = el('a', '', 'Log in with Ravelry');
             link.href = loginUrl();
             link.addEventListener('click', startLogin);
             card.append(
                 el('h2', '', 'See projects made from this pattern'),
                 link,
-                el('p', '', "Ravelry only shares members' project photos with members. It will ask to “view and update” your notebook, but Swatch First does not change your notebook."),
+                el('p', '', 'Ravelry requires a login to see project photos. The authorization page will ask to “view and update” your notebook. Swatch First does not change your notebook.'),
             );
 
             gridContainer.classList.add('locked');
-            gridContainer.replaceChildren(card, ...SWATCH_COLORS.map(color => {
-                const swatch = el('div', 'swatch');
-                swatch.style.background = color;
-                return swatch;
-            }));
+            gridContainer.replaceChildren(card);
         }
 
         // Come back to the pattern you were looking at

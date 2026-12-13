@@ -147,15 +147,26 @@ async function projectPool(auth, patternLink) {
     return { total, projects: shuffle(unique) };
 }
 
-// What logged-out visitors see instead: the pattern's own cover and project count
+const PREVIEW_PHOTOS = 6;   // besides the cover
+
+// What logged-out visitors see instead: the pattern's own photos and project count
 async function patternPreview(env, url, ctx) {
     const patternLink = url.searchParams.get('pattern_link');
     if (!patternLink || patternLink.length > MAX_INPUT) return json({ error: 'pattern_link required' }, 400);
-    return cachedPublic(env, ctx, 'preview-v1', patternLink, 24 * 60 * 60, async () => {
+    return cachedPublic(env, ctx, 'preview-v5', patternLink, 24 * 60 * 60, async () => {
         const { pattern } = await ravelry(appAuth(env), `/patterns/${encodeURIComponent(patternLink)}.json`);
+        const [cover, ...others] = (pattern.photos || []).filter(p => p.medium_url);
+        // Pattern pages can feature members' project photos, which stay login-only:
+        // keep the cover plus photos uploaded by the designer
+        const designerIds = new Set((pattern.pattern_author?.users || []).map(u => u.id));
+        const photos = others
+            .filter(p => designerIds.has(p.user_id))
+            .slice(0, PREVIEW_PHOTOS)
+            .map(p => p.medium_url);
         return {
             projectCount: pattern.projects_count || 0,
-            image: pattern.photos?.[0]?.medium2_url || pattern.photos?.[0]?.medium_url || null,
+            image: cover ? cover.medium2_url || cover.medium_url : null,
+            photos,
         };
     });
 }
