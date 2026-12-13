@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Swatch First</title>
-    <meta name="description" content="See real finished projects for any knitting or crochet pattern before you start.">
+    <meta name="description" content="See finished projects for any knitting or crochet pattern from Ravelry before you start.">
     <link href="https://fonts.googleapis.com/css2?family=Tenor+Sans&family=Inter:wght@400;600&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -995,7 +995,7 @@
             <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
             <svg class="moon-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
         </button>
-        <p class="hint-text">enter a popular knitting or crochet pattern to see 8 random projects made from it</p>
+        <p class="hint-text">enter a popular knitting or crochet pattern to see random projects, 8 at a time</p>
         <div class="search-row">
             <div class="autocomplete-wrapper">
                 <input type="text" id="searchInput" placeholder="Search patterns..." autocomplete="off">
@@ -1028,16 +1028,17 @@
         <details>
             <summary>Privacy</summary>
             <p>You can use this site without logging in, and then it sets no cookies.
-                If you log in with Ravelry, the server stores your Ravelry username, a link to your profile photo, and the access keys Ravelry gives us; we never see your password.
-                The keys are only used to read projects for you, never to change anything in your account.
+                If you log in with Ravelry, the server stores your Ravelry username, a link to your profile photo, and the access keys Ravelry gives us. We do not see your password.
+                The keys are used to read projects for you, not to change anything in your account.
                 Your browser gets one cookie with a random ID that keeps you logged in.
                 Logging out deletes all of this right away; otherwise it's deleted after 30 days without a visit.
                 You can also remove Swatch First's access in your Ravelry account settings.</p>
             <p>
                 When you search, the server asks Ravelry for matching patterns and projects and passes the results to your browser.
-                It keeps only short-lived, in-memory counts (like how many photo projects a pattern has) so it doesn't ask Ravelry the same thing repeatedly; your searches aren't saved.
+                To avoid asking Ravelry for the same thing repeatedly, it keeps search words and their results for up to an hour, and pattern photo links and project counts for up to a day. These are not linked to you.
                 Clicking a photo, pattern or designer takes you to that page on Ravelry.
-                Like most websites, the hosting provider may keep standard server logs (such as IP addresses), and fonts load from Google Fonts.</p>
+                The site is hosted by Cloudflare, which keeps server logs for a limited time. These can include your IP address and the pages and searches you request. Your IP address is also used to limit how many requests one visitor can make.
+                Cloudflare Web Analytics measures visits and page speed without cookies. Fonts load from Google Fonts.</p>
         </details>
     </footer>
 
@@ -1242,9 +1243,9 @@
             link.href = loginUrl();
             link.addEventListener('click', startLogin);
             card.append(
-                el('h2', '', 'See 8 real finished projects'),
+                el('h2', '', 'See projects made from this pattern'),
                 link,
-                el('p', '', "Ravelry only shares members' project photos with members. It will ask to “view and update” your notebook, but Swatch First only reads and never changes anything."),
+                el('p', '', "Ravelry only shares members' project photos with members. It will ask to “view and update” your notebook, but Swatch First does not change your notebook."),
             );
 
             gridContainer.classList.add('locked');
@@ -1278,6 +1279,7 @@
 
             resultCount.textContent = `Showing ${projects.length} of ${deckTotal.toLocaleString()} photo projects`;
             appendPatternCredit(' made from ');
+            if (deckTotal > TILES_PER_VIEW) resultCount.append(' · refresh to see 8 more');
 
             gridContainer.replaceChildren(...projects.map(p => {
                 const tile = ravelryLink('', p.link);
@@ -1416,7 +1418,9 @@
 
         function updateSearchButtonLabel() {
             const isSearchMode = document.body.classList.contains('search-active');
-            searchBtn.setAttribute('aria-label', isSearchMode ? 'Refresh projects' : 'Search patterns');
+            const label = isSearchMode ? 'See 8 more projects' : 'Search patterns';
+            searchBtn.setAttribute('aria-label', label);
+            searchBtn.title = label;
         }
 
         themeBtn.onclick = () => {
