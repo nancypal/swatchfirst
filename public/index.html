@@ -262,6 +262,7 @@
             border: 1px solid var(--border);
             border-radius: 16px;
             background: var(--surface);
+            color: inherit;  /* iPhones color button icons blue by default */
             width: 54px;
             height: 54px;
             display: grid;
@@ -675,7 +676,7 @@
                 cursor: pointer;
             }
 
-            body.has-more.search-open .cancel-btn {
+            body.search-open .cancel-btn {
                 display: block;
                 height: 42px;
                 padding: 0 6px;
@@ -691,6 +692,36 @@
                 top: auto;
                 bottom: calc(100% + 8px);
                 max-height: 50vh;
+            }
+
+            /* While typing, the search box sits over the header: at the bottom the
+               phone's keyboard would cover it */
+            body.search-active.search-open header {
+                z-index: 55;  /* above the account button */
+            }
+
+            body.search-active.search-open .search-row {
+                top: 0;
+                bottom: auto;
+                z-index: 55;  /* above the theme button */
+                padding: 8px 12px;
+                box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+            }
+
+            /* --visible-h is the height left above the keyboard, set from JS */
+            body.search-active.search-open .dropdown-list {
+                top: calc(100% + 8px);
+                bottom: auto;
+                max-height: min(60vh, calc(var(--visible-h, 50vh) - 80px));
+            }
+
+            body.search-active.search-open .search-row .result-count {
+                display: none;
+            }
+
+            /* Closed, a tap opens the box at the top (see openSearch) instead of focusing it down here */
+            body.search-active:not(.search-open) .autocomplete-wrapper input {
+                pointer-events: none;
             }
 
             /* Logged out, the pattern line sits just above the input in the bottom bar.
@@ -1470,8 +1501,22 @@
         // Phones: the search box is only an icon while results show
         function openSearch() {
             document.body.classList.add('search-open');
-            searchInput.focus();
+            searchInput.focus({ preventScroll: true });
             searchInput.select();
+        }
+
+        document.querySelector('.autocomplete-wrapper').addEventListener('click', (e) => {
+            const closed = document.body.classList.contains('search-active') && !document.body.classList.contains('search-open');
+            if (upright.matches && closed && !e.target.closest('.search-btn, .dropdown-list')) openSearch();
+        });
+
+        // Keeps the suggestions above the phone's keyboard
+        function trackVisibleHeight() {
+            document.documentElement.style.setProperty('--visible-h', `${window.visualViewport.height}px`);
+        }
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', trackVisibleHeight);
+            trackVisibleHeight();
         }
 
         // Also drops anything typed but not picked, going back to the pattern on screen
@@ -1479,7 +1524,7 @@
             document.body.classList.remove('search-open');
             clearTimeout(timeout);
             dropdown.style.display = 'none';
-            if (!selectedPatternLink && deckLink) selectedPatternLink = deckLink;
+            if (!selectedPatternLink) selectedPatternLink = new URLSearchParams(location.search).get('pattern');
             searchInput.value = selectedPatternName;
         }
         document.getElementById('cancelBtn').addEventListener('click', closeSearch);
