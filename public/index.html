@@ -408,6 +408,12 @@
             opacity: 1;
         }
 
+        /* Phones only, see the phone rules below */
+        .refresh-btn,
+        .more-btn {
+            display: none;
+        }
+
         .sun-icon,
         .moon-icon {
             display: none;
@@ -465,7 +471,7 @@
             font-weight: 700;
             margin: 0;
             padding: 0;
-            line-height: 1;
+            line-height: 1.35;  /* room for g, y, p: overflow is hidden */
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -592,12 +598,13 @@
             /* Results header: logo on top, full-width search below */
             body.search-active header {
                 grid-template-columns: 1fr;
-                padding: 10px 16px;
+                min-height: 54px;  /* fits the login and theme buttons */
+                padding: 8px 64px;
                 gap: 8px;
             }
 
             body.search-active .logo {
-                font-size: 1.3rem;
+                font-size: clamp(1.1rem, 5.3vw, 1.3rem);
                 letter-spacing: 0.12em;
                 justify-self: center;
             }
@@ -610,7 +617,9 @@
                 bottom: 0;
                 z-index: 45;
                 max-width: none;
-                padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+                flex-flow: row wrap;
+                gap: 6px 8px;
+                padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
                 background: var(--bg);
                 box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.05);
             }
@@ -621,7 +630,32 @@
             }
 
             body.search-active .autocomplete-wrapper {
-                width: 100%;
+                flex: 1;
+                width: auto;
+            }
+
+            body.has-more .refresh-btn {
+                display: grid;
+                place-items: center;
+                width: 42px;
+                height: 42px;
+                padding: 0;
+                border: 1px solid var(--border);
+                border-radius: 14px;
+                background: var(--surface);
+                color: var(--text);
+                cursor: pointer;
+            }
+
+            html[data-theme="dark"] .refresh-btn {
+                background: #1f2937;
+                border-color: #374151;
+                color: #f8fafc;
+            }
+
+            /* Suggestions span the whole bar, refresh button included */
+            body.has-more .dropdown-list {
+                right: -50px;
             }
 
             /* Suggestions open upward from the bottom bar */
@@ -634,39 +668,36 @@
             /* Result count sits just above the input in the bottom bar */
             body.search-active .result-count {
                 order: -1;
-                margin: 0 0 6px;
+                flex: 0 0 100%;
+                margin: 0;
                 font-size: 0.8rem;
-                width: auto;
                 max-width: none;
             }
 
             /* --bar-h is the bottom bar's measured height, set from JS */
             body.search-active main {
-                padding: 12px 16px calc(var(--bar-h, 90px) + 16px);
+                flex: none;
+                padding: 10px 12px 12px;  /* the footer clears the bottom bar */
                 overflow: visible;
             }
 
-            body.search-active .back-to-top {
-                bottom: calc(var(--bar-h, 90px) + 12px);
-            }
-
-            /* One full-width square tile per row that scrolls, like a photo feed */
+            /* 2 x 3 */
             .grid-container {
-                grid-template-columns: 1fr;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
                 grid-template-rows: none;
-                gap: 16px;
+                gap: 8px;
                 width: 100%;
                 height: auto;
             }
 
+            /* Square, or up to 20% shorter so the whole set and the "Show 6 more"
+               button fit on screen. 152px = header, gaps, padding and that button.
+               svh: sized for when the browser's own bars are showing. */
             .tile {
+                --square: calc((100vw - 32px) / 2);
                 aspect-ratio: 1 / 1;
                 height: auto;
-            }
-
-            .tile-info {
-                padding: 14px 16px;
-                font-size: 0.95rem;
+                height: clamp(var(--square) * 0.8, (100svh - var(--bar-h, 79px) - 152px) / 3, var(--square));
             }
 
             /* Top-right corner, level with the logo, to keep the bottom clear */
@@ -678,12 +709,116 @@
                 height: 38px;
                 border-radius: 12px;
             }
+        }
 
-            .back-to-top {
+        /* Phones held sideways: 3 x 2, and the header scrolls away to leave room for photos */
+        @media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) and (hover: none) {
+            body:not(.search-active) {
+                padding-top: 64px;
+            }
+
+            body.search-active {
+                height: auto;
+                min-height: 100vh;
+            }
+
+            body.search-active header {
+                position: relative;
+                grid-template-columns: 1fr minmax(260px, 400px) 1fr;
+                padding: 8px 16px;
+            }
+
+            body.search-active .logo {
+                align-self: start;
+                font-size: 1.1rem;
+                letter-spacing: 0.1em;
+                line-height: 42px;
+            }
+
+            body.search-active .result-count {
+                width: 100%;
+                max-width: none;
+            }
+
+            body.search-active main {
+                flex: none;
+                padding: 8px 16px 12px;
+                overflow: visible;
+            }
+
+            body.search-active .grid-container {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                grid-template-rows: none;
+                gap: 8px;
+                width: 100%;
+                height: auto;
+            }
+
+            .tile {
+                aspect-ratio: 1 / 1;
+                height: auto;
+            }
+
+            .theme-btn,
+            body.search-active .theme-btn {
+                position: absolute;
+                grid-area: auto;
+                top: 10px;
                 right: 16px;
-                bottom: 76px;
-                width: 48px;
+                bottom: auto;
+                width: 38px;
+                height: 38px;
+                border-radius: 12px;
+            }
+        }
+
+        /* Phones, either way up. Keep in step with the phone query in the script */
+        @media (max-width: 720px), (max-height: 500px) and (orientation: landscape) and (hover: none) {
+            .back-to-top {
+                display: none;
+            }
+
+            /* Refresh has its own buttons here, so this one only searches */
+            body.search-active .search-btn .search-icon {
+                display: block;
+            }
+
+            body.search-active .search-btn .refresh-icon {
+                display: none;
+            }
+
+            body.search-active .result-count {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .tile-info {
+                padding: 24px 10px 8px;
+                font-size: 0.8rem;
+            }
+
+            .tile-info div {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            body.has-more .more-btn {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                width: 100%;
                 height: 48px;
+                margin-top: 12px;
+                border: none;
+                border-radius: 12px;
+                background: var(--accent);
+                color: #111827;
+                font: inherit;
+                font-weight: 600;
+                cursor: pointer;
             }
         }
 
@@ -960,6 +1095,27 @@
             }
         }
 
+        /* Phones held sideways: photo only, beside the theme button */
+        @media (min-width: 721px) and (max-height: 500px) and (orientation: landscape) and (hover: none) {
+            .account {
+                top: 10px;
+                right: 62px;
+            }
+
+            .login-btn span,
+            .account-name {
+                display: none;
+            }
+
+            .account summary {
+                padding: 0 4px;
+            }
+
+            .account-menu p {
+                display: block;
+            }
+        }
+
         .site-footer {
             margin-top: auto;
             padding: 16px 16px 12px;
@@ -1015,7 +1171,7 @@
             <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
             <svg class="moon-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
         </button>
-        <p class="hint-text">enter a popular knitting or crochet pattern to see random projects, 8 at a time</p>
+        <p class="hint-text">enter a popular knitting or crochet pattern to see random projects, <span id="perSet">8</span> at a time</p>
         <div class="search-row">
             <div class="autocomplete-wrapper">
                 <input type="text" id="searchInput" placeholder="Search patterns..." autocomplete="off">
@@ -1030,6 +1186,7 @@
                 </button>
                 <ul id="dropdown" class="dropdown-list"></ul>
             </div>
+            <button id="refreshBtn" class="refresh-btn" type="button" aria-label="Show 6 more projects"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
             <p class="result-count" id="resultCount"></p>
         </div>
         <div class="examples" id="examples"></div>
@@ -1040,6 +1197,7 @@
 
     <main>
         <div class="grid-container" id="gridContainer"></div>
+        <button id="moreBtn" class="more-btn" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Show 6 more</button>
     </main>
 
     <footer class="site-footer">
@@ -1133,8 +1291,11 @@
         });
 
         searchBtn.addEventListener('click', () => {
-            if (document.body.classList.contains('search-active') && selectedPatternLink) {
+            const showing = document.body.classList.contains('search-active') && selectedPatternLink;
+            if (showing && !phone.matches) {
                 fetchProjects(selectedPatternLink, true); // force new random page
+            } else if (showing && gridContainer.querySelector('.tile, .login-card')) {
+                searchInput.select();   // phones: already showing this pattern, so start a new search
             } else {
                 searchPatterns();
             }
@@ -1170,12 +1331,16 @@
             }
         }
 
-        // The server sends a shuffled pool; refreshes deal the next 8 from it
+        // 8 fills the desktop grid (4 x 2); 6 fits a phone screen (2 x 3, or 3 x 2 sideways)
+        const phone = window.matchMedia('(max-width: 720px), (max-height: 500px) and (orientation: landscape) and (hover: none)');
+        const tilesPerView = () => phone.matches ? 6 : 8;
+
+        // The server sends a shuffled pool; refreshes deal the next set from it
         // without a network call, and only re-fetch once the pool runs out.
-        const TILES_PER_VIEW = 8;
         let deck = [];
         let deckLink = null;
-        let deckIndex = 0;
+        let deckIndex = 0;      // first project of the next set
+        let shownIndex = 0;     // first project of the set on screen
         let deckTotal = 0;
         const resultCount = document.getElementById('resultCount');
 
@@ -1186,7 +1351,7 @@
                 window.scrollTo({ top: 0, behavior: 'smooth' });
 
                 const canReuse = forceRefresh && deckLink === patternLink &&
-                    deck.length - deckIndex >= TILES_PER_VIEW;
+                    deck.length - deckIndex >= tilesPerView();
 
                 if (!canReuse) {
                     const url = `${API_BASE}/pattern-projects?pattern_link=${encodeURIComponent(patternLink)}&_=${Date.now()}`;
@@ -1205,14 +1370,39 @@
                     deckIndex = 0;
                 }
 
-                displayProjects(deck.slice(deckIndex, deckIndex + TILES_PER_VIEW));
-                deckIndex += TILES_PER_VIEW;
+                dealProjects();
             } catch (err) {
                 console.error('Error fetching projects:', err);
+                document.body.classList.remove('has-more');
                 gridContainer.classList.remove('locked');
                 gridContainer.innerHTML = '<p>Error loading projects</p>';
             }
         }
+
+        function dealProjects() {
+            shownIndex = deckIndex;
+            deckIndex += tilesPerView();
+            displayProjects(deck.slice(shownIndex, deckIndex));
+        }
+
+        // The phone's own refresh buttons
+        function showMore() {
+            if (selectedPatternLink) fetchProjects(selectedPatternLink, true);
+            else showFromUrl();   // typed something without picking it: go back to the pattern on screen
+        }
+        document.getElementById('refreshBtn').addEventListener('click', showMore);
+        document.getElementById('moreBtn').addEventListener('click', showMore);
+
+        // Switching between phone and desktop layout changes how many make a set
+        function updatePerSet() {
+            document.getElementById('perSet').textContent = tilesPerView();
+            updateSearchButtonLabel();
+            if (selectedPatternLink && gridContainer.querySelector('.tile')) {
+                deckIndex = shownIndex;
+                dealProjects();
+            }
+        }
+        phone.addEventListener('change', updatePerSet);
 
         function ravelryLink(text, href) {
             const a = document.createElement('a');
@@ -1259,6 +1449,7 @@
         async function showLoginPrompt(patternLink) {
             deck = [];
             deckLink = null;
+            document.body.classList.remove('has-more');
             let preview = {};
             try {
                 const res = await fetch(`${API_BASE}/pattern-preview?pattern_link=${encodeURIComponent(patternLink)}`);
@@ -1300,15 +1491,24 @@
 
         function displayProjects(projects) {
             gridContainer.classList.remove('locked');
+            const hasMore = deckTotal > tilesPerView();
+            document.body.classList.toggle('has-more', hasMore);
             if (!projects || projects.length === 0) {
                 resultCount.textContent = '';
                 gridContainer.innerHTML = '<p>No projects found</p>';
                 return;
             }
 
-            resultCount.textContent = `Showing ${projects.length} of ${deckTotal.toLocaleString()} photo projects`;
-            appendPatternCredit(' made from ');
-            if (deckTotal > TILES_PER_VIEW) resultCount.append(' · refresh to see 8 more');
+            if (phone.matches) {
+                // Short enough for one line
+                resultCount.textContent = '';
+                appendPatternCredit('');
+                resultCount.append(` · ${deckTotal.toLocaleString()} photo projects`);
+            } else {
+                resultCount.textContent = `Showing ${projects.length} of ${deckTotal.toLocaleString()} photo projects`;
+                appendPatternCredit(' made from ');
+                if (hasMore) resultCount.append(' · refresh to see 8 more');
+            }
 
             gridContainer.replaceChildren(...projects.map(p => {
                 const tile = ravelryLink('', p.link);
@@ -1360,7 +1560,7 @@
         };
 
         function showHome() {
-            document.body.classList.remove('search-active');
+            document.body.classList.remove('search-active', 'has-more');
             searchInput.value = '';
             selectedPatternLink = null;
             selectedPatternName = null;
@@ -1446,7 +1646,7 @@
         }
 
         function updateSearchButtonLabel() {
-            const isSearchMode = document.body.classList.contains('search-active');
+            const isSearchMode = document.body.classList.contains('search-active') && !phone.matches;
             const label = isSearchMode ? 'See 8 more projects' : 'Search patterns';
             searchBtn.setAttribute('aria-label', label);
             searchBtn.title = label;
@@ -1568,7 +1768,7 @@
 
         loadAccount();
         updateThemeLabel();
-        updateSearchButtonLabel();
+        updatePerSet();
         focusSearch();
         showFromUrl();
     </script>
