@@ -1156,10 +1156,44 @@
             align-self: center;
         }
 
+        .site-footer .short-only {
+            display: none;
+        }
+
+        /* Phone results: one line, with the full text behind "About & privacy" */
+        @media (max-width: 720px), (max-height: 500px) and (orientation: landscape) and (hover: none) {
+            .site-footer details {
+                scroll-margin-top: 62px;  /* clears the sticky header */
+            }
+
+            body.search-active:has(.tile) .site-footer {
+                margin-top: 0;
+                padding-top: 0;
+                padding-bottom: 12px;
+            }
+
+            body:has(.tile) .site-footer .full-only {
+                display: none;
+            }
+
+            body:has(.tile) .site-footer > .short-only,
+            body:has(.tile) .site-footer summary .short-only {
+                display: inline;
+            }
+
+            body:has(.tile) .site-footer details p.short-only {
+                display: block;
+            }
+        }
+
         @media (max-width: 720px) {
             /* keep it above the fixed bottom search bar */
             body.search-active .site-footer {
                 padding-bottom: calc(var(--bar-h, 90px) + 16px);
+            }
+
+            body.search-active:has(.tile) .site-footer {
+                padding-bottom: calc(var(--bar-h, 79px) + 10px);
             }
         }
     </style>
@@ -1201,10 +1235,13 @@
     </main>
 
     <footer class="site-footer">
-        <p>Swatch First is an independent project and is not affiliated with or endorsed by Ravelry.
+        <p class="short-only">Photos from <a href="https://www.ravelry.com" target="_blank" rel="noopener">Ravelry</a> ·</p>
+        <p class="full-only">Swatch First is an independent project and is not affiliated with or endorsed by Ravelry.
             Pattern info and project photos come from <a href="https://www.ravelry.com" target="_blank" rel="noopener">Ravelry</a> through its API and belong to their makers. ·</p>
         <details>
-            <summary>Privacy</summary>
+            <summary><span class="full-only">Privacy</span><span class="short-only">About &amp; privacy</span></summary>
+            <p class="short-only">Swatch First is an independent project and is not affiliated with or endorsed by Ravelry.
+                Pattern info and project photos come from Ravelry through its API and belong to their makers.</p>
             <p>You can use this site without logging in, and then it sets no cookies.
                 If you log in with Ravelry, the server stores your Ravelry username, a link to your profile photo, and the access keys Ravelry gives us. We do not see your password.
                 The keys are used to read projects for you, not to change anything in your account.
@@ -1392,6 +1429,11 @@
         }
         document.getElementById('refreshBtn').addEventListener('click', showMore);
         document.getElementById('moreBtn').addEventListener('click', showMore);
+
+        // On phones the footer opens below the bottom bar, so bring the text into view
+        document.querySelector('.site-footer details').addEventListener('toggle', (e) => {
+            if (e.target.open && phone.matches) e.target.scrollIntoView({ behavior: 'smooth' });
+        });
 
         // Switching between phone and desktop layout changes how many make a set
         function updatePerSet() {
