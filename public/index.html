@@ -302,6 +302,7 @@
             margin: 0 0 6px;
             font-size: 0.85rem;
             color: var(--muted);
+            text-wrap: balance;  /* no single word left on a second line */
         }
 
         .result-count a {
@@ -1582,7 +1583,7 @@
             return a;
         }
 
-        // " made from Flax by tincanknits", with links. DOM nodes, not innerHTML: names come from the API / URL
+        // ", made from Flax by tincanknits", with links. DOM nodes, not innerHTML: names come from the API / URL
         function appendPatternCredit(before) {
             if (!selectedPatternName) return;
             resultCount.append(before, ravelryLink(selectedPatternName,
@@ -1674,10 +1675,10 @@
                 // Short enough for one line
                 resultCount.textContent = '';
                 appendPatternCredit('');
-                resultCount.append(` · ${deckTotal.toLocaleString()} photo projects`);
+                resultCount.append(` · ${deckTotal.toLocaleString()} projects with photos`);
             } else {
-                resultCount.textContent = `Showing ${projects.length} of ${deckTotal.toLocaleString()} photo projects`;
-                appendPatternCredit(' made from ');
+                resultCount.textContent = `Showing ${projects.length} of ${deckTotal.toLocaleString()} projects with photos`;
+                appendPatternCredit(', made from ');
                 if (hasMore) resultCount.append(' · refresh to see 8 more');
             }
 
