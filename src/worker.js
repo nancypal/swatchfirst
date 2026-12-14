@@ -64,13 +64,34 @@ function designerOf(p) {
     };
 }
 
-// 1. Autocomplete
+// "Crème" -> "creme", "Sophie's" -> "sophies"
+const plain = text => text.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase();
+
+// 1. Autocomplete: most projects first, and nothing without projects (#52)
+const SUGGESTIONS = 10;
+
 async function patternSearch(env, url, ctx) {
     const q = (url.searchParams.get('q') || '').trim().toLowerCase();
     if (!q || q.length > MAX_INPUT) return json([]);
-    return cachedPublic(env, ctx, 'search-v1', q, 60 * 60, async () => {
-        const data = await ravelry(appAuth(env), '/patterns/search.json', { query: q, page_size: 10 });
-        return data.patterns.map(p => ({ permalink: p.permalink, name: p.name, ...designerOf(p) }));
+    return cachedPublic(env, ctx, 'search-v2', q, 60 * 60, async () => {
+        const { patterns } = await ravelry(appAuth(env), '/patterns/search.json', { query: q, sort: 'projects', page_size: 100 });
+        if (!patterns.length) return [];
+
+        // Ravelry also matches descriptions, so popular patterns that only mention the
+        // words come back too. Keep those below patterns with the words in their name.
+        const words = plain(q).split(/\s+/);
+        const inName = p => words.every(w => plain(p.name).includes(w));
+        const candidates = [
+            ...patterns.filter(inName).slice(0, 2 * SUGGESTIONS),
+            ...patterns.filter(p => !inName(p)).slice(0, SUGGESTIONS),
+        ];
+
+        // Search results have no project counts; the bulk endpoint does
+        const bulk = await ravelry(appAuth(env), '/patterns.json', { ids: candidates.map(p => p.id).join(' ') });
+        return candidates
+            .filter(p => bulk.patterns[p.id]?.projects_count > 0)
+            .slice(0, SUGGESTIONS)
+            .map(p => ({ permalink: p.permalink, name: p.name, ...designerOf(p) }));
     });
 }
 
