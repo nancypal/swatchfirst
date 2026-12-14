@@ -96,8 +96,6 @@
 
         .hint-text {
             width: min(560px, 100%);
-            text-align: left;
-            padding-left: 10px;
             margin: -16px 0 -42px;
             color: var(--muted);
             font-size: 0.9rem;
@@ -149,7 +147,7 @@
             font-size: 3rem;
             letter-spacing: 0.24em;
             font-weight: 700;
-            margin: 0;
+            margin: 0 -0.24em 0 0;  /* letter-spacing also adds a gap after the last T; cancel it so the logo centers */
         }
 
         .logo .logo-highlight {
@@ -572,11 +570,10 @@
             .logo {
                 font-size: 1.9rem;
                 letter-spacing: 0.12em;
+                margin-right: -0.12em;
             }
 
             .hint-text {
-                text-align: center;
-                padding-left: 0;
                 margin: -8px 0 -16px;
             }
 
