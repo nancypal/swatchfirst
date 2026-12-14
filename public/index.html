@@ -230,9 +230,13 @@
               transition: background 0.2s ease, color 0.2s ease;
         }
 
-        .search-btn:hover {
-            background: #EE6E62;
-            color: #fff;
+        /* Not on touch screens, where the hover style sticks after a tap */
+        @media (hover: hover) {
+            .search-btn:hover,
+            html[data-theme="dark"] .search-btn:hover {
+                background: #EE6E62;
+                color: #fff;
+            }
         }
 
         .search-btn .refresh-icon {
@@ -519,11 +523,6 @@
               color: #f8fafc;
         }
 
-        html[data-theme="dark"] .search-btn:hover {
-            background: #EE6E62;
-            color: #fff;
-        }
-
         html[data-theme="dark"] .theme-btn {
             background: #111827;
             border-color: #374151;
@@ -587,9 +586,20 @@
                 font-size: 16px;
             }
 
+            /* Designer under the name, so both get the full width */
+            .dropdown-list li {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 2px;
+            }
+
+            .dropdown-name {
+                padding-right: 0;
+            }
+
             .dropdown-designer {
-                flex-shrink: 1;
-                min-width: 0;
+                margin-left: 0;
+                text-align: left;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
@@ -634,7 +644,7 @@
             }
 
             /* With results showing, the bar is a search icon and a wide refresh button.
-               Tapping the icon (.search-open) swaps them for the search box and Cancel. */
+               Tapping the icon (.search-open) swaps them for the search box and a close button. */
             body.has-more:not(.search-open) .autocomplete-wrapper {
                 flex: 0 0 42px;
                 height: 42px;
@@ -677,9 +687,11 @@
             }
 
             body.search-open .cancel-btn {
-                display: block;
+                display: grid;
+                place-items: center;
+                width: 36px;
                 height: 42px;
-                padding: 0 6px;
+                padding: 0;
                 border: none;
                 background: transparent;
                 color: inherit;
@@ -712,6 +724,7 @@
             body.search-active.search-open .dropdown-list {
                 top: calc(100% + 8px);
                 bottom: auto;
+                right: -44px;  /* reaches under the close button: its width plus the gap */
                 max-height: min(60vh, calc(var(--visible-h, 50vh) - 80px));
             }
 
@@ -760,14 +773,15 @@
                 text-decoration: underline;
             }
 
-            /* Square, or up to 20% shorter so the whole set fits on screen.
+            /* Stretched to fill the screen, within 20% of square, so a whole set shows
+               and the text below starts under the bottom bar instead of peeking out.
                90px = header, gaps and padding.
                svh: sized for when the browser's own bars are showing. */
             .tile {
                 --square: calc((100vw - 32px) / 2);
                 aspect-ratio: 1 / 1;
                 height: auto;
-                height: clamp(var(--square) * 0.8, (100svh - var(--bar-h, 58px) - 90px) / 3, var(--square));
+                height: clamp(var(--square) * 0.8, (100svh - var(--bar-h, 58px) - 90px) / 3, var(--square) * 1.2);
             }
 
             /* Top-right corner, level with the logo, to keep the bottom clear */
@@ -1289,7 +1303,7 @@
                 <ul id="dropdown" class="dropdown-list"></ul>
             </div>
             <button id="refreshBtn" class="refresh-btn" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Show 6 more</button>
-            <button id="cancelBtn" class="cancel-btn" type="button">Cancel</button>
+            <button id="cancelBtn" class="cancel-btn" type="button" aria-label="Close search"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
             <p class="result-count" id="resultCount"></p>
         </div>
         <div class="examples" id="examples"></div>
