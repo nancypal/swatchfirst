@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Swatch First</title>
     <meta name="description" content="See finished projects for any knitting or crochet pattern from Ravelry before you start.">
+    <!-- Add to home screen. theme-color follows the light/dark toggle (updateThemeLabel) -->
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="Swatch First">
+    <meta name="theme-color" content="#f5f5f3">
     <link href="https://fonts.googleapis.com/css2?family=Tenor+Sans&family=Inter:wght@400;600&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -1820,6 +1826,8 @@
         function updateThemeLabel() {
             const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
             themeBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+            // Browser bar and home-screen app status bar match the page
+            document.querySelector('meta[name="theme-color"]').content = isDark ? '#111827' : '#f5f5f3';
         }
 
         function updateSearchButtonLabel() {
