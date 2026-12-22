@@ -3,6 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>
+        // Light/dark: the visitor's saved choice, otherwise the system setting.
+        // Set here, before the page draws, so it never flashes the other theme.
+        (function () {
+            let saved = null;
+            try { saved = localStorage.getItem('theme'); } catch (e) {}
+            const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        })();
+    </script>
     <title>Swatch First</title>
     <meta name="description" content="See finished projects for any knitting or crochet pattern from Ravelry before you start.">
     <!-- No web app manifest on purpose: a home screen shortcut opens in the normal browser,
@@ -1374,7 +1384,8 @@
                 To avoid asking Ravelry for the same thing repeatedly, it keeps search words and their results for up to an hour, and pattern photo links and project counts for up to a day. These are not linked to you.
                 Clicking a photo, pattern or designer takes you to that page on Ravelry.
                 The site is hosted by Cloudflare, which keeps server logs for a limited time. These can include your IP address and the pages and searches you request. Your IP address is also used to limit how many requests one visitor can make.
-                Cloudflare Web Analytics measures visits and page speed without cookies. Fonts load from Google Fonts.</p>
+                Cloudflare Web Analytics measures visits and page speed without cookies. Fonts load from Google Fonts.
+                If you switch between light and dark mode, your browser remembers the choice. It stays on your device and isn't sent to us.</p>
         </details>
     </footer>
 
@@ -1383,9 +1394,6 @@
     </button>
 
     <script>
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
-
         const searchInput = document.getElementById('searchInput');
         const searchBtn = document.getElementById('searchBtn');
         const dropdown = document.getElementById('dropdown');
@@ -1905,10 +1913,20 @@
         }
 
         themeBtn.onclick = () => {
-            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-            document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+            const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+            try { localStorage.setItem('theme', theme); } catch (e) {}
             updateThemeLabel();
         };
+
+        // Follow system changes while the page is open, unless the visitor picked one
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+            let saved = null;
+            try { saved = localStorage.getItem('theme'); } catch (err) {}
+            if (saved) return;
+            document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
+            updateThemeLabel();
+        });
 
         document.getElementById('logoBtn').addEventListener('click', () => {
             if (location.search) history.pushState(null, '', location.pathname);
