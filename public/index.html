@@ -1831,17 +1831,32 @@
         const MAX_EXAMPLES = 12;   // roughly 2-3 rows at search-bar width
 
         const KNITTING_PER_CROCHET = 4;
+        const MAX_PER_DESIGNER = 3;
 
         // 1 crochet for every 4 knitting, one crochet at a random spot in each
         // group of 5, so the first row always has one
         function pickExamples(list) {
             const shuffle = a => a.sort(() => Math.random() - 0.5);
+            const perDesigner = new Map();
+            // next pattern whose designer isn't already at the cap
+            const take = pool => {
+                const i = pool.findIndex(ex => (perDesigner.get(ex.designer) || 0) < MAX_PER_DESIGNER);
+                if (i < 0) { pool.length = 0; return null; }
+                const [ex] = pool.splice(i, 1);
+                perDesigner.set(ex.designer, (perDesigner.get(ex.designer) || 0) + 1);
+                return ex;
+            };
             const crochet = shuffle(list.filter(ex => ex.craft === 'crochet'));
             const knitting = shuffle(list.filter(ex => ex.craft !== 'crochet'));
             const picked = [];
             while (picked.length < MAX_EXAMPLES && (knitting.length || crochet.length)) {
-                const group = knitting.splice(0, KNITTING_PER_CROCHET);
-                if (crochet.length) group.splice(Math.floor(Math.random() * (group.length + 1)), 0, crochet.shift());
+                const group = [];
+                for (let k = 0; k < KNITTING_PER_CROCHET && knitting.length; k++) {
+                    const ex = take(knitting);
+                    if (ex) group.push(ex);
+                }
+                const c = crochet.length && take(crochet);
+                if (c) group.splice(Math.floor(Math.random() * (group.length + 1)), 0, c);
                 picked.push(...group);
             }
             return picked.slice(0, MAX_EXAMPLES);
