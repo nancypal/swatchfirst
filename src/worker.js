@@ -193,33 +193,43 @@ async function patternPreview(env, url, ctx) {
 }
 
 // 3. Popular patterns for the example buttons.
-// Uses the bulk /patterns.json endpoint for project counts, so a rebuild is ~6
+// Uses the bulk /patterns.json endpoint for project counts, so a rebuild is ~13
 // subrequests (Workers free plan allows 50 per request).
 const MIN_PROJECTS = 300;          // all projects, not just photo ones; ~100+ with photos
-const MAX_LABEL_LENGTH = 24;
+const MAX_LABEL_LENGTH = 30;
 const POPULAR_TTL_SECONDS = 24 * 60 * 60;
-const TRAILING_WORDS = /\s+(worsted|dk)$/i;   // so "Flax DK"/"Flax worsted" merge
-const POPULAR_CACHE_KEY = 'https://cache.internal/popular-patterns-v1';
+const TRAILING_WORDS = /\s+(worsted|dk|crochet)$/i;   // "Flax DK" -> "Flax", "Granny Square Crochet" -> "Granny Square"
+const BRACKETS = /\([^)]*\)|\[[^\]]*\]|（[^）]*）/g;      // anything in brackets: (Crochet), (aka Nightsongs), (AC33e), [Toe-up]
+const CODES = /#\d+/g;                                  // "Bunny Blanket Buddy (Knit) #50722"
+// Knit-along/crochet-along words, with a year only when it's next to one:
+// "MKAL 2026: Color Kaleidoscope Shawl" -> "Color Kaleidoscope Shawl"
+const EVENT_WORDS = /(\b(19|20)\d\d\s+)?\b[A-Z]{0,3}[KC]AL\b(\s+(19|20)\d\d\b)?/g;
+const POPULAR_CACHE_KEY = 'https://cache.internal/popular-patterns-v3';
+const POPULAR_CRAFTS = ['knitting', 'crochet'];
 
 function makeLabel(name) {
-    if (!/^[A-Za-z' -]+$/.test(name)) return null;   // skip digits/symbols
-    if (/\bsocks?\b/i.test(name)) return null;
-    const label = name.replace(TRAILING_WORDS, '').trim();
+    const label = name.replace(BRACKETS, '').replace(CODES, '').replace(EVENT_WORDS, '')
+        .replace(/^[\s:–-]+/, '').replace(/\s{2,}/g, ' ')
+        .replace(TRAILING_WORDS, '').trim();
     if (label.length < 3 || label.length > MAX_LABEL_LENGTH) return null;
     return label;
 }
 
 async function buildPopularList(env) {
+    // Ravelry's hot lists are almost all knitting, so crochet gets its own searches
     const candidates = new Map();  // id -> pattern summary
     const searches = [];
-    for (const sort of ['popularity', 'recently-popular']) {
-        for (const page of [1, 2]) {
-            searches.push(ravelry(appAuth(env), '/patterns/search.json', { craft: 'knitting', pc: 'clothing', sort, page_size: 30, page }));
+    for (const craft of POPULAR_CRAFTS) {
+        for (const sort of ['popularity', 'recently-popular']) {
+            for (const page of [1, 2]) {
+                searches.push(ravelry(appAuth(env), '/patterns/search.json', { craft, sort, page_size: 30, page })
+                    .then(r => ({ craft, patterns: r.patterns })));
+            }
         }
     }
-    for (const r of await Promise.all(searches)) {
-        for (const p of r.patterns) {
-            if (makeLabel(p.name)) candidates.set(p.id, { permalink: p.permalink, name: p.name, ...designerOf(p) });
+    for (const { craft, patterns } of await Promise.all(searches)) {
+        for (const p of patterns) {
+            if (makeLabel(p.name) && !candidates.has(p.id)) candidates.set(p.id, { permalink: p.permalink, name: p.name, craft, ...designerOf(p) });
         }
     }
 
@@ -235,8 +245,9 @@ async function buildPopularList(env) {
         const count = counts.get(id) || 0;
         if (count < MIN_PROJECTS) continue;
         const label = makeLabel(p.name);
-        const prev = byLabel.get(label.toLowerCase());
-        if (!prev || count > prev.count) byLabel.set(label.toLowerCase(), { ...p, label, count });
+        const key = p.craft + ':' + label.toLowerCase();
+        const prev = byLabel.get(key);
+        if (!prev || count > prev.count) byLabel.set(key, { ...p, label, count });
     }
     return [...byLabel.values()].map(({ count, ...rest }) => rest);
 }

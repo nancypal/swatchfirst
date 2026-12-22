@@ -147,6 +147,38 @@
             color: var(--accent);
         }
 
+        /* Knitting and crochet: tinted in light mode, outlined in dark mode */
+        .example-chip.knitting, .craft-key .knitting { background: #e6eef6; border-color: #b9cde0; color: #24384d; }
+        .example-chip.crochet, .craft-key .crochet { background: #efece1; border-color: #d4ccb2; color: #45402c; }
+        html[data-theme="dark"] .example-chip.knitting { border-color: #7ea8d8; }
+        html[data-theme="dark"] .example-chip.crochet { border-color: #cdb877; }
+        html[data-theme="dark"] .example-chip.knitting,
+        html[data-theme="dark"] .example-chip.crochet { border-width: 1.5px; padding: 5.5px 13.5px; }
+        .example-chip.knitting:hover, .example-chip.crochet:hover { border-color: var(--accent); color: var(--accent); }
+
+        .craft-key {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-top: 2px;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+
+        .craft-key span { display: inline-flex; align-items: center; gap: 6px; }
+
+        .craft-key i {
+            width: 14px;
+            height: 10px;
+            border: 1px solid;
+            border-radius: 999px;
+        }
+
+        html[data-theme="dark"] .craft-key i { background: none; border-width: 1.5px; }
+        html[data-theme="dark"] .craft-key .knitting { border-color: #7ea8d8; }
+        html[data-theme="dark"] .craft-key .crochet { border-color: #cdb877; }
+
         .logo {
             font-family: 'Tenor Sans', sans-serif;
             font-size: 3rem;
@@ -1775,7 +1807,7 @@
         function makeChip(ex) {
             const chip = document.createElement('button');
             chip.type = 'button';
-            chip.className = 'example-chip';
+            chip.className = 'example-chip' + (ex.craft ? ' ' + ex.craft : '');
             chip.textContent = ex.label;
             chip.addEventListener('click', async () => {
                 if (ex.permalink) {
@@ -1798,10 +1830,33 @@
 
         const MAX_EXAMPLES = 12;   // roughly 2-3 rows at search-bar width
 
+        const KNITTING_PER_CROCHET = 4;
+
+        // 1 crochet for every 4 knitting, one crochet at a random spot in each
+        // group of 5, so the first row always has one
+        function pickExamples(list) {
+            const shuffle = a => a.sort(() => Math.random() - 0.5);
+            const crochet = shuffle(list.filter(ex => ex.craft === 'crochet'));
+            const knitting = shuffle(list.filter(ex => ex.craft !== 'crochet'));
+            const picked = [];
+            while (picked.length < MAX_EXAMPLES && (knitting.length || crochet.length)) {
+                const group = knitting.splice(0, KNITTING_PER_CROCHET);
+                if (crochet.length) group.splice(Math.floor(Math.random() * (group.length + 1)), 0, crochet.shift());
+                picked.push(...group);
+            }
+            return picked.slice(0, MAX_EXAMPLES);
+        }
+
         function renderExamples(list) {
-            const picked = [...list].sort(() => Math.random() - 0.5).slice(0, MAX_EXAMPLES);
+            const picked = pickExamples(list);
             examplesEl.innerHTML = '';
             picked.forEach(ex => examplesEl.appendChild(makeChip(ex)));
+            if (picked.some(ex => ex.craft)) {
+                const key = document.createElement('div');
+                key.className = 'craft-key';
+                key.innerHTML = '<span><i class="knitting"></i>knitting</span><span><i class="crochet"></i>crochet</span>';
+                examplesEl.appendChild(key);
+            }
         }
 
         async function loadExamples() {
